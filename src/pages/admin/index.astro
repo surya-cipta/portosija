@@ -1,0 +1,112 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import { createSupabaseServerClient } from "../../lib/supabase";
+
+const supabase = createSupabaseServerClient(Astro);
+
+// Ambil semua profil siswa (diurutkan dari yang terlengkap)
+const { data: students } = await supabase
+  .from("profiles")
+  .select("*")
+  .order("completeness_score", { ascending: false });
+
+// Hitung total siswa dan rata-rata kelengkapan
+const totalStudents = students?.length || 0;
+const avgCompleteness = totalStudents > 0 
+  ? Math.round(students!.reduce((acc, curr) => acc + (curr.completeness_score || 0), 0) / totalStudents)
+  : 0;
+---
+
+<BaseLayout title="Admin Dashboard | Angkatan 85">
+  <div class="max-w-6xl mx-auto px-4 py-8">
+    
+    <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
+      <div>
+        <h1 class="text-2xl md:text-3xl font-bold font-['Plus_Jakarta_Sans',sans-serif] text-[#1E3A5F] mb-1">
+          Admin Panel
+        </h1>
+        <p class="text-slate-600">Pantau status kelengkapan profil seluruh angkatan.</p>
+      </div>
+      <div class="flex gap-3">
+        <a href="/admin/invite" class="bg-[#1E3A5F] text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-opacity-90 transition">
+          + Undang Siswa (CSV)
+        </a>
+      </div>
+    </div>
+
+    <!-- Ringkasan Statistik -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+      <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+        <p class="text-sm font-medium text-slate-500 mb-1">Total Siswa Terdaftar</p>
+        <p class="text-3xl font-bold text-[#1E3A5F]">{totalStudents} <span class="text-base font-normal text-slate-400">/ 85</span></p>
+      </div>
+      <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+        <p class="text-sm font-medium text-slate-500 mb-1">Rata-rata Kelengkapan</p>
+        <p class="text-3xl font-bold text-[#F59E0B]">{avgCompleteness}%</p>
+      </div>
+      <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+        <p class="text-sm font-medium text-slate-500 mb-1">Profil 100% Lengkap</p>
+        <p class="text-3xl font-bold text-green-600">
+          {students?.filter(s => s.completeness_score === 100).length || 0}
+        </p>
+      </div>
+    </div>
+
+    <!-- Tabel Data Siswa -->
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-sm text-slate-600">
+          <thead class="bg-slate-50 border-b border-slate-200 text-slate-700">
+            <tr>
+              <th class="px-6 py-4 font-semibold">Nama & Email</th>
+              <th class="px-6 py-4 font-semibold">Kelengkapan</th>
+              <th class="px-6 py-4 font-semibold">Kontak (Privasi)</th>
+              <th class="px-6 py-4 font-semibold">Aksi</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            {students && students.length > 0 ? students.map((student) => (
+              <tr class="hover:bg-slate-50 transition">
+                <td class="px-6 py-4">
+                  <div class="font-medium text-slate-800">{student.nama || '(Belum diisi)'}</div>
+                  <div class="text-xs text-slate-400">{student.id.substring(0, 8)}...</div>
+                </td>
+                <td class="px-6 py-4">
+                  <div class="flex items-center gap-3">
+                    <div class="w-full bg-slate-100 rounded-full h-2 max-w-[100px]">
+                      <div class={`h-2 rounded-full ${student.completeness_score === 100 ? 'bg-green-500' : 'bg-[#F59E0B]'}`} style={`width: ${student.completeness_score}%`}></div>
+                    </div>
+                    <span class="text-xs font-medium">{student.completeness_score}%</span>
+                  </div>
+                </td>
+                <td class="px-6 py-4 text-xs">
+                  <div class="flex flex-col gap-1">
+                    <span class={student.show_email ? "text-green-600 font-medium" : "text-slate-400"}>
+                      Email: {student.show_email ? 'Tampil' : 'Disembunyikan'}
+                    </span>
+                    <span class={student.show_wa ? "text-green-600 font-medium" : "text-slate-400"}>
+                      WA: {student.show_wa ? 'Tampil' : 'Disembunyikan'}
+                    </span>
+                  </div>
+                </td>
+                <td class="px-6 py-4">
+                  {student.slug ? (
+                    <a href={`/profil/${student.slug}`} target="_blank" class="text-[#1E3A5F] hover:underline font-medium">
+                      Lihat Profil ↗
+                    </a>
+                  ) : (
+                    <span class="text-slate-400 italic">Belum ada URL</span>
+                  )}
+                </td>
+              </tr>
+            )) : (
+              <tr>
+                <td colspan="4" class="px-6 py-8 text-center text-slate-500">Belum ada siswa.</td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</BaseLayout>

@@ -1,0 +1,124 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+---
+
+<BaseLayout title="Undang Siswa | Admin">
+  <div class="max-w-3xl mx-auto px-4 py-8">
+    <a href="/admin" class="inline-flex items-center text-sm font-medium text-slate-500 hover:text-[#1E3A5F] mb-6">
+      &larr; Kembali ke Admin Panel
+    </a>
+
+    <div class="bg-white rounded-2xl p-6 md:p-8 shadow-sm border border-slate-200">
+      <div class="mb-6 border-b border-slate-200 pb-4">
+        <h1 class="text-2xl font-bold font-['Plus_Jakarta_Sans',sans-serif] text-[#1E3A5F]">Undang Siswa (Bulk)</h1>
+        <p class="text-slate-500 text-sm mt-1">Upload file CSV berisi kolom <strong>email</strong> dan <strong>nama</strong> untuk membuat akun siswa secara massal.</p>
+      </div>
+
+      <div class="space-y-6">
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-4">
+          <label class="block text-sm font-medium text-slate-700 mb-2">Pilih File CSV</label>
+          <input type="file" id="csv-file" accept=".csv" class="block w-full text-sm text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-[#1E3A5F] file:text-white hover:file:bg-opacity-90 file:cursor-pointer" />
+          <p class="text-xs text-slate-500 mt-2">Format: <code>email,nama</code> (Baris pertama harus header).</p>
+        </div>
+
+        <div class="flex items-center gap-4">
+          <button id="btn-invite" class="bg-[#1E3A5F] text-white px-6 py-2 rounded-lg font-medium hover:bg-opacity-90 transition disabled:opacity-50" disabled>
+            Proses Undangan
+          </button>
+          <span id="status-msg" class="text-sm font-medium hidden"></span>
+        </div>
+      </div>
+
+      <!-- Log Hasil -->
+      <div id="result-log" class="mt-8 hidden">
+        <h3 class="font-bold text-slate-800 mb-2">Log Proses:</h3>
+        <div class="bg-slate-900 text-green-400 font-mono text-xs p-4 rounded-lg h-64 overflow-y-auto" id="log-content"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const fileInput = document.getElementById('csv-file') as HTMLInputElement;
+    const btnInvite = document.getElementById('btn-invite') as HTMLButtonElement;
+    const statusMsg = document.getElementById('status-msg') as HTMLSpanElement;
+    const resultLog = document.getElementById('result-log') as HTMLDivElement;
+    const logContent = document.getElementById('log-content') as HTMLDivElement;
+
+    let parsedData: { email: string, nama: string }[] = [];
+
+    // Baca file CSV saat dipilih
+    fileInput?.addEventListener('change', (e) => {
+      const file = (e.target as HTMLInputElement).files?.[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        const text = event.target?.result as string;
+        // Handle format linebreak Windows (\r\n) dan Mac (\n)
+        const lines = text.replace(/\r/g, '').split('\n').filter(line => line.trim() !== '');
+        
+        parsedData = [];
+        // Looping mulai dari index 1 (skip header)
+        for (let i = 1; i < lines.length; i++) {
+          const [email, nama] = lines[i].split(',').map(s => s.trim());
+          if (email && nama) parsedData.push({ email, nama });
+        }
+
+        if (parsedData.length > 0) {
+          btnInvite.disabled = false;
+          statusMsg.innerText = `${parsedData.length} data siap diproses.`;
+          statusMsg.className = "text-sm font-medium text-green-600";
+          statusMsg.classList.remove('hidden');
+        } else {
+          btnInvite.disabled = true;
+          alert("Format CSV tidak valid atau kosong.");
+        }
+      };
+      reader.readAsText(file);
+    });
+
+    // Proses Undangan
+    btnInvite?.addEventListener('click', async () => {
+      btnInvite.disabled = true;
+      btnInvite.innerText = "Memproses...";
+      statusMsg.classList.add('hidden');
+      resultLog.classList.remove('hidden');
+      logContent.innerHTML = "Memulai proses...\n";
+
+      let successCount = 0;
+      let failCount = 0;
+
+      for (const row of parsedData) {
+        logContent.innerHTML += `Mengundang: ${row.email} (${row.nama})... `;
+        
+        try {
+          const response = await fetch('/api/invite', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email: row.email, nama: row.nama })
+          });
+
+          const result = await response.json();
+
+          if (response.ok) {
+            logContent.innerHTML += `✅ Sukses\n`;
+            successCount++;
+          } else {
+            logContent.innerHTML += `❌ Gagal (${result.error})\n`;
+            failCount++;
+          }
+        } catch (err) {
+          logContent.innerHTML += `❌ Error system\n`;
+          failCount++;
+        }
+        
+        logContent.scrollTop = logContent.scrollHeight; // Auto scroll
+      }
+
+      logContent.innerHTML += `\n=== SELESAI ===\nSukses: ${successCount}\nGagal: ${failCount}`;
+      btnInvite.innerText = "Proses Undangan";
+      btnInvite.disabled = false;
+      alert(`Proses selesai! Sukses: ${successCount}, Gagal: ${failCount}`);
+    });
+  </script>
+</BaseLayout>

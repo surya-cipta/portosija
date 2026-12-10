@@ -1,0 +1,83 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import { createSupabaseServerClient } from "../../lib/supabase";
+
+const user = Astro.locals.session?.user;
+if (!user) return Astro.redirect("/login");
+
+const supabase = createSupabaseServerClient(Astro);
+const { data: profile } = await supabase.from("profiles").select("*").eq("id", user.id).single();
+
+// Hitung jumlah data di tiap tabel
+const { count: skillsCount } = await supabase.from("skills").select("*", { count: 'exact', head: true }).eq("profile_id", user.id);
+const { count: certsCount } = await supabase.from("certificates").select("*", { count: 'exact', head: true }).eq("profile_id", user.id);
+const { count: projsCount } = await supabase.from("projects").select("*", { count: 'exact', head: true }).eq("profile_id", user.id);
+
+const completeness = profile?.completeness_score || 0;
+
+const sections = [
+  { name: "Biodata Diri", status: profile?.nama ? "complete" : "empty", desc: profile?.nama ? "Nama, Bio, Foto, Kontak" : "Belum diisi", link: "/dashboard/profil" },
+  { name: "Keahlian (Skills)", status: (skillsCount || 0) > 0 ? "complete" : "empty", desc: (skillsCount || 0) > 0 ? `${skillsCount} item terdaftar` : "Belum ada keahlian", link: "/dashboard/skills" },
+  { name: "Sertifikat", status: (certsCount || 0) > 0 ? "complete" : "empty", desc: (certsCount || 0) > 0 ? `${certsCount} item terdaftar` : "Belum ada sertifikat", link: "/dashboard/sertifikat" },
+  { name: "Proyek", status: (projsCount || 0) > 0 ? "complete" : "empty", desc: (projsCount || 0) > 0 ? `${projsCount} proyek ditambahkan` : "Belum ada proyek", link: "/dashboard/proyek" },
+];
+---
+
+<BaseLayout title="Dashboard Siswa | Angkatan 85">
+  <div class="max-w-4xl mx-auto px-4 py-8">
+    <div class="mb-8">
+      <h1 class="text-2xl md:text-3xl font-bold font-['Plus_Jakarta_Sans',sans-serif] text-[#1E3A5F] mb-1">
+        Halo, {profile?.nama || 'Siswa'} 👋
+      </h1>
+      <p class="text-slate-600">Kelola profil portofoliomu di sini.</p>
+    </div>
+
+    <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200 mb-8">
+      <div class="flex justify-between items-end mb-2">
+        <h2 class="text-lg font-bold text-slate-800">Kelengkapan Profil</h2>
+        <span class="text-2xl font-bold text-[#1E3A5F]">{completeness}%</span>
+      </div>
+      <div class="w-full bg-slate-100 rounded-full h-3 mb-4">
+        <div class="bg-[#F59E0B] h-3 rounded-full transition-all duration-500" style={`width: ${completeness}%`}></div>
+      </div>
+      <p class="text-sm text-slate-500 mb-4">
+        Profil yang lengkap meningkatkan peluang kamu dilihat oleh rekruter atau panitia beasiswa.
+      </p>
+      <div class="flex gap-3">
+        <a href="/dashboard/profil" class="bg-[#1E3A5F] text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-opacity-90 transition">
+          Lengkapi Profil
+        </a>
+        {profile?.slug ? (
+          <a href={`/profil/${profile.slug}`} target="_blank" class="bg-white border border-slate-300 text-slate-700 px-4 py-2 rounded-lg text-sm font-medium hover:bg-slate-50 transition">
+            Lihat Halaman Publik ↗
+          </a>
+        ) : (
+          <span class="text-sm text-amber-600 flex items-center">Isi nama & simpan untuk membuat link publik</span>
+        )}
+      </div>
+    </div>
+
+    <div class="space-y-4">
+      <h2 class="text-lg font-bold font-['Plus_Jakarta_Sans',sans-serif] text-slate-800 mb-2">Bagian Profil</h2>
+      
+      {sections.map((section) => (
+        <div class="bg-white rounded-xl p-4 shadow-sm border border-slate-200 flex items-center justify-between">
+          <div class="flex items-center gap-4">
+            <div class={`w-10 h-10 rounded-full flex items-center justify-center font-bold text-lg ${section.status === 'complete' ? 'bg-green-100 text-green-600' : 'bg-amber-100 text-amber-600'}`}>
+              {section.status === 'complete' ? '✓' : '!'}
+            </div>
+            <div>
+              <h3 class="font-semibold text-slate-800">{section.name}</h3>
+              <p class={`text-sm ${section.status === 'complete' ? 'text-slate-500' : 'text-amber-600 font-medium'}`}>
+                {section.desc}
+              </p>
+            </div>
+          </div>
+          <a href={section.link} class="text-slate-400 hover:text-[#1E3A5F] p-2">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" /></svg>
+          </a>
+        </div>
+      ))}
+    </div>
+  </div>
+</BaseLayout>

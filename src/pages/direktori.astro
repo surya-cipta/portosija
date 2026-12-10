@@ -1,0 +1,73 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import { createSupabaseServerClient } from "../lib/supabase";
+
+const supabase = createSupabaseServerClient(Astro);
+const { data: students } = await supabase.from("public_profiles").select("*").order("nama");
+---
+
+<BaseLayout title="Direktori Siswa | Angkatan 85">
+  <div class="max-w-5xl mx-auto px-4 py-10">
+    <div class="mb-8 text-center">
+      <h1 class="text-3xl font-bold font-['Plus_Jakarta_Sans',sans-serif] text-[#1E3A5F] mb-2">Direktori Siswa</h1>
+      <p class="text-slate-600">Temukan talenta dan profil teman angkatanmu.</p>
+    </div>
+
+    <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 mb-8 flex flex-col md:flex-row gap-4">
+      <div class="flex-grow">
+        <input type="text" id="search" placeholder="Cari nama siswa..." class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]" />
+      </div>
+    </div>
+
+    <div id="student-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+      {students && students.length > 0 ? students.map((student) => {
+        const fallbackImage = `https://api.dicebear.com/7.x/initials/svg?seed=${student.nama}`;
+        const imageUrl = (student.foto_url && student.foto_url.trim() !== '') ? student.foto_url : fallbackImage;
+        
+        return (
+          <div 
+            class="student-card bg-white rounded-xl p-6 border border-slate-200 shadow-sm hover:shadow-md transition-shadow flex flex-col items-center text-center"
+            data-nama={student.nama?.toLowerCase()}
+          >
+            <img 
+              src={imageUrl} 
+              alt={`Foto ${student.nama}`} 
+              class="w-20 h-20 rounded-full bg-slate-100 mb-4 object-cover border-2 border-slate-100"
+            />
+            <h2 class="text-lg font-bold text-[#1E3A5F] mb-1">{student.nama}</h2>
+            <p class="text-sm text-slate-500 mb-4 flex-grow">{student.headline || 'Belum ada headline'}</p>
+            <a href={`/profil/${student.slug}`} class="w-full mt-2 block bg-slate-50 border border-slate-200 text-[#1E3A5F] px-4 py-2 rounded-lg font-medium hover:bg-slate-100 transition">
+              Lihat Profil
+            </a>
+          </div>
+        );
+      }) : (
+        <p class="col-span-3 text-center text-slate-500">Belum ada siswa yang mendaftar.</p>
+      )}
+    </div>
+    
+    <div id="empty-state" class="hidden text-center py-12 text-slate-500">Tidak ada siswa yang cocok dengan pencarianmu.</div>
+  </div>
+
+  <script>
+    const searchInput = document.getElementById('search') as HTMLInputElement;
+    const cards = document.querySelectorAll('.student-card');
+    const emptyState = document.getElementById('empty-state');
+
+    searchInput?.addEventListener('input', () => {
+      const query = searchInput.value.toLowerCase();
+      let visible = 0;
+      cards.forEach((card) => {
+        const nama = card.getAttribute('data-nama') || '';
+        if (nama.includes(query)) {
+          (card as HTMLElement).style.display = 'flex';
+          visible++;
+        } else {
+          (card as HTMLElement).style.display = 'none';
+        }
+      });
+      if (visible === 0) emptyState?.classList.remove('hidden');
+      else emptyState?.classList.add('hidden');
+    });
+  </script>
+</BaseLayout>

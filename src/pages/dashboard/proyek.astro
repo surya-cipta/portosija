@@ -1,0 +1,160 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import { createSupabaseServerClient } from "../../lib/supabase";
+
+const user = Astro.locals.session?.user;
+if (!user) return Astro.redirect("/login");
+
+const supabase = createSupabaseServerClient(Astro);
+const { data: projects } = await supabase
+  .from("projects")
+  .select("*")
+  .eq("profile_id", user.id)
+  .order("created_at", { ascending: false });
+---
+
+<BaseLayout title="Proyek | Dashboard">
+  <div class="max-w-3xl mx-auto px-4 py-8">
+    <a href="/dashboard" class="inline-flex items-center text-sm font-medium text-slate-500 hover:text-[#1E3A5F] mb-6">
+      &larr; Kembali ke Dashboard
+    </a>
+
+    <div class="bg-white rounded-2xl p-6 md:p-8 shadow-sm border border-slate-200 mb-6">
+      <h1 class="text-2xl font-bold font-['Plus_Jakarta_Sans',sans-serif] text-[#1E3A5F] mb-1">Portofolio Proyek</h1>
+      <p class="text-slate-500 text-sm mb-6">Tunjukkan hasil karya terbaikmu.</p>
+
+      <!-- Form Tambah Proyek -->
+      <form id="add-project-form" class="space-y-4 bg-slate-50 p-4 rounded-xl border border-slate-200">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-sm font-medium text-slate-700 mb-1">Judul Proyek</label>
+            <input type="text" id="judul" required placeholder="Contoh: Aplikasi Kasir Sederhana" class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]" />
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-slate-700 mb-1">Peranmu</label>
+            <input type="text" id="peran" placeholder="Contoh: Frontend Developer" class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]" />
+          </div>
+          <div class="md:col-span-2">
+            <label class="block text-sm font-medium text-slate-700 mb-1">Deskripsi Singkat</label>
+            <textarea id="deskripsi" rows="2" placeholder="Apa yang kamu buat dan teknologi apa yang dipakai?" class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]"></textarea>
+          </div>
+          <div class="md:col-span-2">
+            <label class="block text-sm font-medium text-slate-700 mb-1">Link Proyek (Opsional)</label>
+            <input type="url" id="link" placeholder="https://github.com/..." class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]" />
+          </div>
+          <div class="md:col-span-2">
+            <label class="block text-sm font-medium text-slate-700 mb-1">Gambar Proyek (Opsional)</label>
+            <input type="file" id="gambar" accept="image/*" class="block w-full text-sm text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-slate-200 file:text-slate-700 hover:file:bg-slate-300 file:cursor-pointer" />
+            <p class="text-xs text-slate-500 mt-1">Maks 5MB. Gambar akan dikompres otomatis.</p>
+          </div>
+        </div>
+        <button type="submit" id="btn-add" class="w-full bg-[#1E3A5F] text-white px-6 py-2 rounded-lg font-medium hover:bg-opacity-90 transition">
+          Tambah Proyek
+        </button>
+      </form>
+    </div>
+
+    <!-- List Proyek -->
+    <div class="space-y-4">
+      {projects && projects.length > 0 ? projects.map((proj) => (
+        <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-sm flex flex-col md:flex-row gap-4 items-start">
+          {proj.gambar_url && (
+            <img src={proj.gambar_url} alt={proj.judul} class="w-full md:w-32 h-24 object-cover rounded-lg bg-slate-100" />
+          )}
+          <div class="flex-grow">
+            <h3 class="font-bold text-slate-800 text-lg">{proj.judul}</h3>
+            <p class="text-sm font-medium text-[#F59E0B] mb-1">{proj.peran}</p>
+            <p class="text-sm text-slate-600 mb-2">{proj.deskripsi}</p>
+            {proj.link && <a href={proj.link} target="_blank" class="text-sm text-[#1E3A5F] hover:underline">Lihat Proyek ↗</a>}
+          </div>
+          <button class="btn-delete text-red-500 hover:text-red-700 p-2 rounded-md hover:bg-red-50 transition" data-id={proj.id}>
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v6a1 1 0 102 0V8a1 1 0 00-1-1z" clip-rule="evenodd" /></svg>
+          </button>
+        </div>
+      )) : (
+        <div class="text-center py-8 text-slate-500 bg-white rounded-xl border border-slate-200">Belum ada proyek ditambahkan.</div>
+      )}
+    </div>
+  </div>
+
+  <script>
+    import { createBrowserClient } from '@supabase/ssr';
+    const supabase = createBrowserClient(import.meta.env.PUBLIC_SUPABASE_URL, import.meta.env.PUBLIC_SUPABASE_ANON_KEY);
+
+    const form = document.getElementById('add-project-form') as HTMLFormElement;
+    const btnAdd = document.getElementById('btn-add') as HTMLButtonElement;
+    const gambarInput = document.getElementById('gambar') as HTMLInputElement;
+    
+    let compressedFile: File | null = null;
+
+    // Kompresi Gambar
+    gambarInput?.addEventListener('change', (e) => {
+      const file = (e.target as HTMLInputElement).files?.[0];
+      if (!file) return;
+      if (file.size > 5 * 1024 * 1024) { alert("Maks 5MB!"); gambarInput.value = ""; return; }
+
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          const MAX_WIDTH = 800; // Resize lebih besar untuk gambar proyek
+          const scale = MAX_WIDTH / img.width;
+          canvas.width = MAX_WIDTH;
+          canvas.height = img.height * scale;
+          const ctx = canvas.getContext('2d');
+          ctx?.drawImage(img, 0, 0, canvas.width, canvas.height);
+          canvas.toBlob((blob) => {
+            if (blob) compressedFile = new File([blob], 'proyek.webp', { type: 'image/webp' });
+          }, 'image/webp', 0.8);
+        };
+        img.src = event.target?.result as string;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    form?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      btnAdd.innerText = "Menyimpan...";
+      btnAdd.disabled = true;
+
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) return;
+
+      let gambar_url = null;
+
+      // Upload gambar jika ada
+      if (compressedFile) {
+        const filePath = `projects/${session.user.id}/${Date.now()}.webp`;
+        // Kita pakai bucket 'avatars' yang sudah public
+        const { error: uploadError } = await supabase.storage.from('avatars').upload(filePath, compressedFile);
+        if (!uploadError) {
+          const { data } = supabase.storage.from('avatars').getPublicUrl(filePath);
+          gambar_url = data.publicUrl;
+        }
+      }
+
+      const { error } = await supabase.from('projects').insert({
+        profile_id: session.user.id,
+        judul: (document.getElementById('judul') as HTMLInputElement).value,
+        peran: (document.getElementById('peran') as HTMLInputElement).value,
+        deskripsi: (document.getElementById('deskripsi') as HTMLTextAreaElement).value,
+        link: (document.getElementById('link') as HTMLInputElement).value,
+        gambar_url: gambar_url
+      });
+
+      if (error) alert("Gagal: " + error.message);
+      else window.location.reload();
+    });
+
+    document.querySelectorAll('.btn-delete').forEach(btn => {
+      btn.addEventListener('click', async (e) => {
+        const id = (e.currentTarget as HTMLElement).getAttribute('data-id');
+        if (id && confirm("Hapus proyek ini?")) {
+          await supabase.from('projects').delete().eq('id', id);
+          window.location.reload();
+        }
+      });
+    });
+  </script>
+</BaseLayout>
