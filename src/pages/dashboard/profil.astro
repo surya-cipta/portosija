@@ -54,10 +54,35 @@ const { data: profile } = await supabase
           <input type="text" id="nama" value={profile?.nama || ''} required class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]" />
         </div>
 
-        <!-- Input Headline -->
+        <!-- Input Jurusan (Menggantikan Headline) -->
         <div>
-          <label for="headline" class="block text-sm font-medium text-slate-700 mb-1">Headline (Max 100 Karakter)</label>
-          <input type="text" id="headline" value={profile?.headline || ''} maxlength="100" required class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]" />
+          <label for="jurusan" class="block text-sm font-medium text-slate-700 mb-1">Jurusan / Program Studi</label>
+          <input type="text" id="jurusan" value={profile?.jurusan || ''} maxlength="100" required placeholder="Contoh: Administrasi Bisnis Terapan" class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]" />
+        </div>
+
+        <!-- Grid Status & Ketersediaan -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <!-- Input Status -->
+          <div>
+            <label for="status" class="block text-sm font-medium text-slate-700 mb-1">Status Saat Ini</label>
+            <select id="status" class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]">
+              <option value="Mahasiswa Aktif" is:selected={profile?.status === 'Mahasiswa Aktif' || !profile?.status}>Mahasiswa Aktif</option>
+              <option value="Alumni" is:selected={profile?.status === 'Alumni'}>Alumni</option>
+              <option value="Bekerja" is:selected={profile?.status === 'Bekerja'}>Bekerja</option>
+              <option value="Wirausaha" is:selected={profile?.status === 'Wirausaha'}>Wirausaha</option>
+            </select>
+          </div>
+
+          <!-- Input Ketersediaan -->
+          <div>
+            <label for="ketersediaan" class="block text-sm font-medium text-slate-700 mb-1">Ketersediaan</label>
+            <select id="ketersediaan" class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]">
+              <option value="Fokus Studi" is:selected={profile?.ketersediaan === 'Fokus Studi' || !profile?.ketersediaan}>Fokus Studi</option>
+              <option value="Siap Magang" is:selected={profile?.ketersediaan === 'Siap Magang'}>Siap Magang</option>
+              <option value="Open Freelance" is:selected={profile?.ketersediaan === 'Open Freelance'}>Open Freelance</option>
+              <option value="Mencari Kerja" is:selected={profile?.ketersediaan === 'Mencari Kerja'}>Mencari Kerja</option>
+            </select>
+          </div>
         </div>
 
         <!-- Input Bio -->
@@ -186,7 +211,9 @@ const { data: profile } = await supabase
         id: userId,
         nama: nama,
         slug: slug || `siswa-${Date.now()}`,
-        headline: (document.getElementById('headline') as HTMLInputElement).value,
+        jurusan: (document.getElementById('jurusan') as HTMLInputElement).value,
+        status: (document.getElementById('status') as HTMLSelectElement).value,
+        ketersediaan: (document.getElementById('ketersediaan') as HTMLSelectElement).value,
         bio: (document.getElementById('bio') as HTMLTextAreaElement).value,
         foto_url: finalFotoUrl,
         email_publik: (document.getElementById('email_publik') as HTMLInputElement).value,

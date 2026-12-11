@@ -4,63 +4,169 @@ import { createSupabaseServerClient } from "../lib/supabase";
 
 const supabase = createSupabaseServerClient(Astro);
 
-// Filter: Hanya tampilkan yang punya slug DAN sudah mengisi headline atau bio
+// 1. Ambil profil siswa
 const { data: students } = await supabase
   .from("public_profiles")
   .select("*")
   .not("slug", "is", null)
-  .or('headline.not.is.null, bio.not.is.null') // <-- Ini kuncinya
+  .or('jurusan.not.is.null, bio.not.is.null') // <-- Ganti headline ke jurusan
   .order("nama");
 
-// Filter profil yang diblokir admin
+// 2. Filter profil yang diblokir admin
 const { data: blockedSlugs } = await supabase.rpc("get_blocked_slugs");
 const blockedSet = new Set(blockedSlugs ?? []);
 const visibleStudents = (students ?? []).filter((s) => !blockedSet.has(s.slug));
+
+// 3. Ambil data relasi (Skills, Projects, Certificates) untuk card
+const profileIds = visibleStudents.map(s => s.id);
+
+// Query skills
+const { data: allSkills } = await supabase.from("skills").select("profile_id, nama_skill").in("profile_id", profileIds);
+// Query jumlah proyek
+const { data: allProjects } = await supabase.from("projects").select("profile_id").in("profile_id", profileIds);
+// Query jumlah sertifikat
+const { data: allCerts } = await supabase.from("certificates").select("profile_id").in("profile_id", profileIds);
+
+// 4. Kelompokkan data relasi berdasarkan profile_id
+const skillsMap = {};
+allSkills?.forEach(s => {
+  if (!skillsMap[s.profile_id]) skillsMap[s.profile_id] = [];
+  skillsMap[s.profile_id].push(s.nama_skill);
+});
+
+const projectCountMap = {};
+allProjects?.forEach(p => {
+  projectCountMap[p.profile_id] = (projectCountMap[p.profile_id] || 0) + 1;
+});
+
+const certCountMap = {};
+allCerts?.forEach(c => {
+  certCountMap[c.profile_id] = (certCountMap[c.profile_id] || 0) + 1;
+});
 ---
 
 <BaseLayout title="Direktori Siswa | Angkatan 85">
-  <div class="max-w-5xl mx-auto px-4 py-10">
-    <div class="mb-8 text-center">
-      <h1 class="text-3xl font-bold font-['Plus_Jakarta_Sans',sans-serif] text-[#1E3A5F] mb-2">Direktori Siswa</h1>
-      <p class="text-slate-600">Temukan talenta dan profil teman angkatanmu.</p>
-    </div>
-
-    <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 mb-8 flex flex-col md:flex-row gap-4">
-      <div class="flex-grow">
-        <input type="text" id="search" placeholder="Cari nama siswa..." class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]" />
+  <!-- Background gelap -->
+  <div class="min-h-screen bg-[#0B1120] py-10 px-4">
+    <div class="max-w-5xl mx-auto">
+      
+      <!-- Header -->
+      <div class="mb-10 text-center">
+        <h1 class="text-3xl font-bold font-['Plus_Jakarta_Sans',sans-serif] text-white mb-2">Direktori Siswa</h1>
+        <p class="text-slate-400">Temukan talenta dan profil teman angkatanmu.</p>
       </div>
-    </div>
 
-    <div id="student-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-      {visibleStudents.length > 0 ? visibleStudents.map((student) => {
-        const fallbackImage = `https://api.dicebear.com/7.x/initials/svg?seed=${student.nama}`;
-        const imageUrl = (student.foto_url && student.foto_url.trim() !== '') ? student.foto_url : fallbackImage;
-        
-        return (
-          <div 
-            class="student-card bg-white rounded-xl p-6 border border-slate-200 shadow-sm hover:shadow-md transition-shadow flex flex-col items-center text-center"
-            data-nama={student.nama?.toLowerCase()}
-          >
-            <img 
-              src={imageUrl} 
-              alt={`Foto ${student.nama}`} 
-              class="w-20 h-20 rounded-full bg-slate-100 mb-4 object-cover border-2 border-slate-100"
-            />
-            <h2 class="text-lg font-bold text-[#1E3A5F] mb-1">{student.nama}</h2>
-            <p class="text-sm text-slate-500 mb-4 flex-grow">{student.headline || 'Belum ada headline'}</p>
-            <a href={`/profil/${student.slug}`} class="w-full mt-2 block bg-slate-50 border border-slate-200 text-[#1E3A5F] px-4 py-2 rounded-lg font-medium hover:bg-slate-100 transition">
-              Lihat Profil
-            </a>
-          </div>
-        );
-      }) : (
-        <p class="col-span-3 text-center text-slate-500">Belum ada siswa yang melengkapi profil mereka.</p>
-      )}
+      <!-- Search Bar -->
+      <div class="mb-8 max-w-md mx-auto">
+        <input 
+          type="text" 
+          id="search" 
+          placeholder="Cari nama siswa..." 
+          class="w-full px-4 py-3 bg-[#151E32] text-white border border-slate-700 rounded-xl focus:outline-none focus:border-blue-500 placeholder-slate-500 transition-colors" 
+        />
+      </div>
+
+      <!-- Grid Card -->
+      <div id="student-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        {visibleStudents.length > 0 ? visibleStudents.map((student) => {
+          const fallbackImage = `https://api.dicebear.com/7.x/initials/svg?seed=${student.nama}`;
+          const imageUrl = (student.foto_url && student.foto_url.trim() !== '') ? student.foto_url : fallbackImage;
+          
+          // Ambil data relasi
+          const skills = (skillsMap[student.id] || []).slice(0, 3); // Maksimal 3 skill
+          const projCount = projectCountMap[student.id] || 0;
+          const certCount = certCountMap[student.id] || 0;
+          
+          return (
+            <div 
+              class="student-card bg-[#111827] rounded-3xl p-6 border border-slate-800 shadow-xl flex flex-col justify-between"
+              data-nama={student.nama?.toLowerCase()}
+            >
+              <!-- Bagian Atas: Foto & Info -->
+              <div>
+                <div class="flex items-start gap-4 mb-4">
+                  <div class="relative">
+                    <img 
+                      src={imageUrl} 
+                      alt={`Foto ${student.nama}`} 
+                      class="w-16 h-16 rounded-full object-cover border-2 border-slate-700"
+                    />
+                    <!-- Ikon Centang Biru -->
+                    <div class="absolute bottom-0 right-0 bg-blue-500 rounded-full p-0.5 border-2 border-[#111827]">
+                      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-3 h-3 text-white">
+                        <path fill-rule="evenodd" d="M2.25 12c0-5.385 4.365-9.75 9.75-9.75s9.75 4.365 9.75 9.75-4.365 9.75-9.75 9.75S2.25 17.385 2.25 12zm13.36-1.814a.75.75 0 10-1.22-.872l-3.236 4.53L9.53 12.22a.75.75 0 00-1.06 1.06l2.25 2.25a.75.75 0 001.14-.094l3.75-5.25z" clip-rule="evenodd" />
+                      </svg>
+                    </div>
+                  </div>
+                  <div class="flex-1">
+                    <h2 class="text-lg font-bold text-white uppercase tracking-wide leading-tight">
+                      {student.nama}
+                    </h2>
+                    <p class="text-sm font-semibold text-blue-400 mt-0.5">
+                      {student.jurusan || 'Belum ada jurusan'}
+                    </p>
+                  </div>
+                </div>
+
+                <!-- Tags Status -->
+                <div class="flex flex-wrap gap-2 mb-6">
+                  <span class="px-3 py-1 text-xs font-semibold text-green-400 bg-green-400/10 border border-green-400/20 rounded-full">
+                    {student.status || 'Mahasiswa Aktif'}
+                  </span>
+                  <span class="px-3 py-1 text-xs font-semibold text-slate-300 bg-slate-700/50 border border-slate-600 rounded-full">
+                    {student.ketersediaan || 'Fokus Studi'}
+                  </span>
+                </div>
+
+                <!-- Statistik (Projek & Sertifikat) -->
+                <div class="bg-[#0B1120] rounded-2xl p-4 flex justify-between items-center mb-6 border border-slate-800/50">
+                  <div class="text-center flex-1">
+                    <p class="text-xs text-slate-400 mb-1">Projek PBL</p>
+                    <p class="text-lg font-bold text-blue-400">{projCount}</p>
+                  </div>
+                  <div class="w-px h-8 bg-slate-800"></div>
+                  <div class="text-center flex-1">
+                    <p class="text-xs text-slate-400 mb-1">Sertifikasi</p>
+                    <p class="text-lg font-bold text-green-400">{certCount}</p>
+                  </div>
+                </div>
+
+                <!-- Skills Tags -->
+                <div class="flex flex-wrap gap-2 mb-8">
+                  {skills.length > 0 ? skills.map((skill) => (
+                    <span class="px-2.5 py-1 text-xs font-medium text-slate-300 bg-slate-800 rounded-md">
+                      #{skill.replace(/\s+/g, '')}
+                    </span>
+                  )) : (
+                    <span class="text-xs text-slate-500 italic">Belum ada skill</span>
+                  )}
+                </div>
+              </div>
+
+              <!-- Tombol Aksi -->
+              <div class="flex gap-3 mt-auto">
+                <a href={`/profil/${student.slug}`} class="flex-1 flex items-center justify-center gap-2 bg-white text-black px-4 py-2.5 rounded-xl font-bold text-sm hover:bg-slate-200 transition">
+                  Lihat Profil & CV
+                  <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3" /></svg>
+                </a>
+                <button type="button" class="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl font-bold text-sm text-white border border-slate-700 hover:bg-slate-800 transition">
+                  <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" /></svg>
+                  Shortlist
+                </button>
+              </div>
+
+            </div>
+          );
+        }) : (
+          <p class="col-span-full text-center text-slate-500 py-10">Belum ada siswa yang melengkapi profil mereka.</p>
+        )}
+      </div>
+      
+      <div id="empty-state" class="hidden text-center py-12 text-slate-500">Tidak ada siswa yang cocok dengan pencarianmu.</div>
     </div>
-    
-    <div id="empty-state" class="hidden text-center py-12 text-slate-500">Tidak ada siswa yang cocok dengan pencarianmu.</div>
   </div>
 
+  <!-- Script Search -->
   <script>
     const searchInput = document.getElementById('search') as HTMLInputElement;
     const cards = document.querySelectorAll('.student-card');
