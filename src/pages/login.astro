@@ -40,6 +40,13 @@ if (Astro.locals.session) {
       import.meta.env.PUBLIC_SUPABASE_ANON_KEY
     );
 
+    // --- DETEKSI LINK INVITE / RESET PASSWORD ---
+    // Jika di URL ada hash 'type=invite' atau 'type=recovery', alihkan ke halaman set-password
+    if (window.location.hash.includes('type=invite') || window.location.hash.includes('type=recovery')) {
+      window.location.href = '/set-password' + window.location.hash;
+    }
+    // --------------------------------------------
+
     const form = document.getElementById('login-form') as HTMLFormElement;
     const errorMsg = document.getElementById('error-msg') as HTMLDivElement;
     const submitBtn = document.getElementById('submit-btn') as HTMLButtonElement;

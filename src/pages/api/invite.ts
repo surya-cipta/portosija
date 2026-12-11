@@ -10,28 +10,27 @@ export const POST: APIRoute = async ({ request }) => {
       return new Response(JSON.stringify({ error: "Email dan nama wajib diisi" }), { status: 400 });
     }
 
-    // Koneksi ke Supabase menggunakan Service Role Key (Hanya untuk server)
     const supabaseAdmin = createClient(
       import.meta.env.PUBLIC_SUPABASE_URL,
       import.meta.env.SUPABASE_SERVICE_ROLE_KEY,
       { auth: { autoRefreshToken: false, persistSession: false } }
     );
 
-    // Ambil alamat IP/Domain yang sedang aktif digunakan saat ini
-    // (Misal: http://192.168.18.190:4321)
-    const origin = new URL(request.url).origin;
+    // Tentukan URL publik secara eksplisit.
+    // Di lokal, gunakan 'http://localhost:4321'.
+    // Di production, gunakan URL Vercel/domain resmimu.
+    const siteUrl = import.meta.env.PUBLIC_SITE_URL || 'http://localhost:4321';
+    const redirectUrl = `${siteUrl}/login`;
 
     // 1. Buat user di sistem Auth Supabase & kirim email undangan
     const { data: authData, error: authError } = await supabaseAdmin.auth.admin.inviteUserByEmail(email, {
-      data: { nama: nama }, // Mengirim nama ke sistem Auth
-      redirectTo: `${origin}/login` // Memaksa link email mengarah ke IP/Domain aktif
+      data: { nama: nama },
+      redirectTo: redirectUrl // <-- Menggunakan URL yang sudah dipastikan
     });
 
     if (authError) {
       return new Response(JSON.stringify({ error: authError.message }), { status: 400 });
     }
-
-    // *Trigger 'on_auth_user_created' di database kita akan otomatis membuat baris di tabel profiles*
 
     return new Response(JSON.stringify({ success: true, user: authData.user }), { status: 200 });
 
