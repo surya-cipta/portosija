@@ -3,10 +3,13 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 import { createSupabaseServerClient } from "../lib/supabase";
 
 const supabase = createSupabaseServerClient(Astro);
+
+// Filter: Hanya tampilkan yang punya slug DAN sudah mengisi headline atau bio
 const { data: students } = await supabase
   .from("public_profiles")
   .select("*")
-  .not("slug", "is", null) 
+  .not("slug", "is", null)
+  .or('headline.not.is.null, bio.not.is.null') // <-- Ini kuncinya
   .order("nama");
 ---
 
@@ -46,7 +49,7 @@ const { data: students } = await supabase
           </div>
         );
       }) : (
-        <p class="col-span-3 text-center text-slate-500">Belum ada siswa yang mendaftar.</p>
+        <p class="col-span-3 text-center text-slate-500">Belum ada siswa yang melengkapi profil mereka.</p>
       )}
     </div>
     
