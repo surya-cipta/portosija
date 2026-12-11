@@ -3,7 +3,11 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 import { createSupabaseServerClient } from "../lib/supabase";
 
 const supabase = createSupabaseServerClient(Astro);
-const { data: students } = await supabase.from("public_profiles").select("*").order("nama");
+const { data: students } = await supabase
+  .from("public_profiles")
+  .select("*")
+  .not("slug", "is", null) 
+  .order("nama");
 ---
 
 <BaseLayout title="Direktori Siswa | Angkatan 85">
