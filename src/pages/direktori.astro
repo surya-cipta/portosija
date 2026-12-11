@@ -11,6 +11,11 @@ const { data: students } = await supabase
   .not("slug", "is", null)
   .or('headline.not.is.null, bio.not.is.null') // <-- Ini kuncinya
   .order("nama");
+
+// Filter profil yang diblokir admin
+const { data: blockedSlugs } = await supabase.rpc("get_blocked_slugs");
+const blockedSet = new Set(blockedSlugs ?? []);
+const visibleStudents = (students ?? []).filter((s) => !blockedSet.has(s.slug));
 ---
 
 <BaseLayout title="Direktori Siswa | Angkatan 85">
@@ -27,7 +32,7 @@ const { data: students } = await supabase
     </div>
 
     <div id="student-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-      {students && students.length > 0 ? students.map((student) => {
+      {visibleStudents.length > 0 ? visibleStudents.map((student) => {
         const fallbackImage = `https://api.dicebear.com/7.x/initials/svg?seed=${student.nama}`;
         const imageUrl = (student.foto_url && student.foto_url.trim() !== '') ? student.foto_url : fallbackImage;
         

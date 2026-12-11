@@ -7,6 +7,8 @@ const supabase = createSupabaseServerClient(Astro);
 
 const { data: student } = await supabase.from("public_profiles").select("*").eq("slug", slug).single();
 if (!student) return Astro.redirect("/404");
+const { data: isBlocked } = await supabase.rpc("is_profile_blocked", { p_slug: slug });
+if (isBlocked) return Astro.redirect("/404");
 
 const { data: skills } = await supabase.from("skills").select("*").eq("profile_id", student.id).order("created_at", { ascending: true });
 const { data: languages } = await supabase.from("languages").select("*").eq("profile_id", student.id).order("created_at", { ascending: true });

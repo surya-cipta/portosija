@@ -2,7 +2,18 @@
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import { createSupabaseServerClient } from "../../lib/supabase";
 
+const user = Astro.locals.user;
+if (!user) return Astro.redirect("/login");
+
 const supabase = createSupabaseServerClient(Astro);
+
+// Pastikan yang akses admin
+const { data: me } = await supabase
+  .from("profiles")
+  .select("role")
+  .eq("id", user.id)
+  .single();
+if (me?.role !== "admin") return Astro.redirect("/dashboard");
 
 // Ambil semua profil siswa (diurutkan dari yang terlengkap)
 const { data: students } = await supabase
@@ -15,6 +26,7 @@ const totalStudents = students?.length || 0;
 const avgCompleteness = totalStudents > 0 
   ? Math.round(students!.reduce((acc, curr) => acc + (curr.completeness_score || 0), 0) / totalStudents)
   : 0;
+const blockedCount = students?.filter((s) => s.is_blocked).length || 0;
 ---
 
 <BaseLayout title="Admin Dashboard | Angkatan 85">
@@ -35,7 +47,7 @@ const avgCompleteness = totalStudents > 0
     </div>
 
     <!-- Ringkasan Statistik -->
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+    <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
       <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
         <p class="text-sm font-medium text-slate-500 mb-1">Total Siswa Terdaftar</p>
         <p class="text-3xl font-bold text-[#1E3A5F]">{totalStudents} <span class="text-base font-normal text-slate-400">/ 85</span></p>
@@ -49,6 +61,10 @@ const avgCompleteness = totalStudents > 0
         <p class="text-3xl font-bold text-green-600">
           {students?.filter(s => s.completeness_score === 100).length || 0}
         </p>
+      </div>
+      <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+        <p class="text-sm font-medium text-slate-500 mb-1">Diblokir</p>
+        <p class="text-3xl font-bold text-red-600">{blockedCount}</p>
       </div>
     </div>
 
@@ -68,8 +84,19 @@ const avgCompleteness = totalStudents > 0
             {students && students.length > 0 ? students.map((student) => (
               <tr class="hover:bg-slate-50 transition">
                 <td class="px-6 py-4">
-                  <div class="font-medium text-slate-800">{student.nama || '(Belum diisi)'}</div>
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span class="font-medium text-slate-800">{student.nama || '(Belum diisi)'}</span>
+                    {student.role === 'admin' && (
+                      <span class="text-[10px] bg-[#F59E0B]/10 text-[#F59E0B] px-2 py-0.5 rounded-full font-semibold uppercase">Admin</span>
+                    )}
+                    {student.is_blocked && (
+                      <span class="text-[10px] bg-red-100 text-red-700 px-2 py-0.5 rounded-full font-semibold uppercase">Diblokir</span>
+                    )}
+                  </div>
                   <div class="text-xs text-slate-400">{student.id.substring(0, 8)}...</div>
+                  {student.is_blocked && student.blocked_reason && (
+                    <div class="text-xs text-red-600 mt-1">Alasan: {student.blocked_reason}</div>
+                  )}
                 </td>
                 <td class="px-6 py-4">
                   <div class="flex items-center gap-3">
@@ -90,13 +117,39 @@ const avgCompleteness = totalStudents > 0
                   </div>
                 </td>
                 <td class="px-6 py-4">
-                  {student.slug ? (
-                    <a href={`/profil/${student.slug}`} target="_blank" class="text-[#1E3A5F] hover:underline font-medium">
-                      Lihat Profil ↗
-                    </a>
-                  ) : (
-                    <span class="text-slate-400 italic">Belum ada URL</span>
-                  )}
+                  <div class="flex flex-col gap-2">
+                    {student.slug ? (
+                      <a href={`/profil/${student.slug}`} target="_blank" class="text-[#1E3A5F] hover:underline font-medium">
+                        Lihat Profil ↗
+                      </a>
+                    ) : (
+                      <span class="text-slate-400 italic">Belum ada URL</span>
+                    )}
+
+                    {student.role !== 'admin' && (
+                      student.is_blocked ? (
+                        <button
+                          type="button"
+                          data-action="unblock"
+                          data-id={student.id}
+                          data-nama={student.nama || 'siswa ini'}
+                          class="text-xs bg-green-600 text-white px-2.5 py-1 rounded-md font-medium hover:bg-green-700 w-fit"
+                        >
+                          Buka Blokir
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          data-action="block"
+                          data-id={student.id}
+                          data-nama={student.nama || 'siswa ini'}
+                          class="text-xs bg-red-600 text-white px-2.5 py-1 rounded-md font-medium hover:bg-red-700 w-fit"
+                        >
+                          Blokir
+                        </button>
+                      )
+                    )}
+                  </div>
                 </td>
               </tr>
             )) : (
@@ -109,4 +162,102 @@ const avgCompleteness = totalStudents > 0
       </div>
     </div>
   </div>
+
+  <!-- Modal alasan blokir -->
+  <dialog id="block-modal" class="rounded-2xl p-0 backdrop:bg-black/40 w-full max-w-md">
+    <form id="block-form" class="p-6">
+      <h3 class="text-lg font-bold text-slate-800 mb-1">Blokir Profil</h3>
+      <p class="text-sm text-slate-500 mb-4">
+        Profil <strong id="block-target-name">-</strong> tidak akan muncul di direktori publik dan halaman profilnya akan 404.
+      </p>
+      <label class="block text-sm font-medium text-slate-700 mb-1">
+        Alasan (opsional)
+      </label>
+      <textarea
+        id="block-reason"
+        rows="3"
+        placeholder="Contoh: konten tidak pantas, spam, dsb."
+        class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#1E3A5F] focus:outline-none"
+      ></textarea>
+      <div class="flex justify-end gap-2 mt-4">
+        <button type="button" id="block-cancel" class="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-lg">
+          Batal
+        </button>
+        <button type="submit" class="px-4 py-2 text-sm font-medium bg-red-600 text-white rounded-lg hover:bg-red-700">
+          Blokir Sekarang
+        </button>
+      </div>
+    </form>
+  </dialog>
 </BaseLayout>
+
+<script>
+  import { createBrowserClient } from "@supabase/ssr";
+
+  const supabase = createBrowserClient(
+    import.meta.env.PUBLIC_SUPABASE_URL,
+    import.meta.env.PUBLIC_SUPABASE_ANON_KEY
+  );
+
+  const modal = document.getElementById("block-modal") as HTMLDialogElement | null;
+  const form = document.getElementById("block-form") as HTMLFormElement | null;
+  const targetName = document.getElementById("block-target-name");
+  const reasonInput = document.getElementById("block-reason") as HTMLTextAreaElement | null;
+  const cancelBtn = document.getElementById("block-cancel");
+
+  let pendingId: string | null = null;
+
+  document.querySelectorAll<HTMLButtonElement>("[data-action='block']").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      pendingId = btn.dataset.id ?? null;
+      if (targetName) targetName.textContent = btn.dataset.nama ?? "-";
+      if (reasonInput) reasonInput.value = "";
+      modal?.showModal();
+    });
+  });
+
+  cancelBtn?.addEventListener("click", () => {
+    pendingId = null;
+    modal?.close();
+  });
+
+  form?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!pendingId) return;
+
+    const { error } = await supabase
+      .from("profiles")
+      .update({
+        is_blocked: true,
+        blocked_reason: reasonInput?.value.trim() || null,
+        blocked_at: new Date().toISOString(),
+      })
+      .eq("id", pendingId);
+
+    if (error) {
+      alert(error.message);
+      return;
+    }
+    window.location.reload();
+  });
+
+  document.querySelectorAll<HTMLButtonElement>("[data-action='unblock']").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const id = btn.dataset.id;
+      const nama = btn.dataset.nama ?? "siswa ini";
+      if (!id) return;
+      if (!confirm(`Buka blokir profil ${nama}?`)) return;
+
+      const { error } = await supabase
+        .from("profiles")
+        .update({ is_blocked: false, blocked_reason: null, blocked_at: null })
+        .eq("id", id);
+
+      if (error) {
+        alert(error.message);
+        return;
+      }
+      window.location.reload();
+    });
+  });
+</script>
