@@ -195,11 +195,12 @@ const { data: profile } = await supabase
       const slug = nama.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)+/g, '');
 
       const updates = {
+        id: session.user.id, // <-- WAJIB DISERTAKAN SAAT UPSERT
         nama: nama,
         slug: slug || `siswa-${Date.now()}`,
         headline: (document.getElementById('headline') as HTMLInputElement).value,
         bio: (document.getElementById('bio') as HTMLTextAreaElement).value,
-        foto_url: finalFotoUrl, // Simpan URL foto ke database
+        foto_url: finalFotoUrl,
         email_publik: (document.getElementById('email_publik') as HTMLInputElement).value,
         show_email: (document.getElementById('show_email') as HTMLInputElement).checked,
         whatsapp: (document.getElementById('whatsapp') as HTMLInputElement).value,
@@ -207,10 +208,10 @@ const { data: profile } = await supabase
         updated_at: new Date().toISOString()
       };
 
+      // KUNCI PERBAIKAN: Gunakan upsert, bukan update
       const { error } = await supabase
         .from('profiles')
-        .update(updates)
-        .eq('id', session.user.id);
+        .upsert(updates, { onConflict: 'id' });
 
       if (error) {
         statusMsg.innerText = "Gagal menyimpan: " + error.message;
