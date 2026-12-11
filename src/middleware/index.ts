@@ -1,32 +1,35 @@
+// src/middleware/index.ts
 import { defineMiddleware } from "astro:middleware";
 import { createSupabaseServerClient } from "../lib/supabase";
 
 export const onRequest = defineMiddleware(async (context, next) => {
   const supabase = createSupabaseServerClient(context);
   
-  const { data: { session } } = await supabase.auth.getSession();
-  context.locals.session = session;
+  // Gunakan getUser() untuk verifikasi yang lebih aman
+  const { data: { user } } = await supabase.auth.getUser();
+  
+  // Simpan user (bukan session) ke locals agar bisa diakses di halaman
+  context.locals.user = user; 
 
-  // 1. Proteksi halaman Dashboard (Harus Login)
-  if (context.url.pathname.startsWith("/dashboard") && !session) {
+  // Proteksi route dashboard
+  if (context.url.pathname.startsWith("/dashboard") && !user) {
     return context.redirect("/login");
   }
 
-  // 2. Proteksi halaman Admin (Harus Login + Role Admin)
+  // Proteksi route admin (pastikan juga menggunakan getUser)
   if (context.url.pathname.startsWith("/admin")) {
-    if (!session) {
+    if (!user) {
       return context.redirect("/login");
     }
     
-    // Cek role user di database
+    // Cek role dari tabel profiles
     const { data: profile } = await supabase
       .from("profiles")
       .select("role")
-      .eq("id", session.user.id)
+      .eq("id", user.id)
       .single();
 
     if (profile?.role !== "admin") {
-      // Jika bukan admin, tendang kembali ke dashboard siswa
       return context.redirect("/dashboard");
     }
   }

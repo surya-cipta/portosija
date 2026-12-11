@@ -2,7 +2,7 @@
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import { createSupabaseServerClient } from "../../lib/supabase";
 
-const user = Astro.locals.session?.user;
+const user = Astro.locals.user;
 if (!user) return Astro.redirect("/login");
 
 const supabase = createSupabaseServerClient(Astro);
@@ -25,7 +25,7 @@ const { data: profile } = await supabase
         <p class="text-slate-500 text-sm mt-1">Perbarui informasi utama yang akan tampil di halaman publikmu.</p>
       </div>
 
-      <!-- PERUBAHAN: Menambahkan data-user-id di tag form -->
+      <!-- Kirim ID user yang valid dari server melalui data attribute -->
       <form id="edit-profile-form" data-user-id={user.id} class="space-y-6">
         
         <!-- FOTO PROFIL SECTION -->
@@ -115,7 +115,7 @@ const { data: profile } = await supabase
     const fotoInput = document.getElementById('foto') as HTMLInputElement;
     const fotoPreview = document.getElementById('foto-preview') as HTMLImageElement;
 
-    // Ambil userId dari atribut data form
+    // Ambil userId dari atribut data form (yang sudah divalidasi server)
     const userId = form.dataset.userId;
 
     let compressedFile: File | null = null;
