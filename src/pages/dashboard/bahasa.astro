@@ -1,0 +1,185 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import { createSupabaseServerClient } from "../../lib/supabase";
+
+const user = Astro.locals.user;
+if (!user) return Astro.redirect("/login");
+
+const supabase = createSupabaseServerClient(Astro);
+
+const { data: languages, error } = await supabase
+  .from("languages")
+  .select("*")
+  .eq("profile_id", user.id)
+  .order("created_at", { ascending: true });
+
+if (error) {
+  console.error("Gagal memuat languages:", error.message);
+}
+---
+
+<BaseLayout title="Bahasa | Dashboard">
+  <main class="mx-auto max-w-3xl px-4 py-10">
+    <a href="/dashboard" class="text-sm text-blue-600 hover:underline">
+      ← Kembali ke Dashboard
+    </a>
+
+    <h1 class="mt-4 text-3xl font-bold text-gray-900">Bahasa</h1>
+    <p class="mt-2 text-gray-600">
+      Tambahkan kemampuan bahasamu beserta level dan sertifikat (opsional).
+    </p>
+
+    <form
+      id="language-form"
+      data-user-id={user.id}
+      class="mt-8 space-y-4 rounded-xl border border-gray-200 bg-white p-6 shadow-sm"
+    >
+      <div>
+        <label for="nama_bahasa" class="block text-sm font-medium text-gray-700">
+          Nama Bahasa
+        </label>
+        <input
+          id="nama_bahasa"
+          name="nama_bahasa"
+          type="text"
+          required
+          placeholder="Contoh: Inggris, Jepang"
+          class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-blue-500 focus:outline-none"
+        />
+      </div>
+
+      <div>
+        <label for="level" class="block text-sm font-medium text-gray-700">
+          Level
+        </label>
+        <select
+          id="level"
+          name="level"
+          required
+          class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-blue-500 focus:outline-none"
+        >
+          <option value="">Pilih level</option>
+          <option value="Dasar">Dasar</option>
+          <option value="Menengah">Menengah</option>
+          <option value="Lanjutan">Lanjutan</option>
+          <option value="Native">Native</option>
+        </select>
+      </div>
+
+      <div>
+        <label for="sertifikat" class="block text-sm font-medium text-gray-700">
+          Sertifikat (Opsional)
+        </label>
+        <input
+          id="sertifikat"
+          name="sertifikat"
+          type="text"
+          placeholder="Contoh: TOEFL 600, JLPT N3"
+          class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-blue-500 focus:outline-none"
+        />
+      </div>
+
+      <button
+        type="submit"
+        class="rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-700"
+      >
+        Tambah Bahasa
+      </button>
+    </form>
+
+    <section class="mt-10">
+      <h2 class="text-xl font-semibold text-gray-900">Daftar Bahasa</h2>
+
+      {languages && languages.length > 0 ? (
+        <div id="language-list" class="mt-4 space-y-3">
+          {languages.map((lang) => (
+            <div
+              data-language-item
+              class="flex items-start justify-between gap-4 rounded-xl border border-gray-200 bg-white p-4 shadow-sm"
+            >
+              <div>
+                <p class="font-medium text-gray-900">
+                  {lang.nama_bahasa}
+                  <span class="ml-2 rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-blue-700">
+                    {lang.level}
+                  </span>
+                </p>
+                {lang.sertifikat && (
+                  <p class="mt-1 text-sm text-gray-500">{lang.sertifikat}</p>
+                )}
+              </div>
+              <button
+                type="button"
+                data-delete-language={lang.id}
+                class="text-sm font-medium text-red-600 hover:underline"
+              >
+                Hapus
+              </button>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <p id="language-empty" class="mt-4 text-gray-500">
+          Belum ada bahasa yang ditambahkan.
+        </p>
+      )}
+    </section>
+  </main>
+</BaseLayout>
+
+<script>
+  import { createBrowserClient } from "@supabase/ssr";
+
+  const supabase = createBrowserClient(
+    import.meta.env.PUBLIC_SUPABASE_URL,
+    import.meta.env.PUBLIC_SUPABASE_ANON_KEY
+  );
+
+  const form = document.querySelector<HTMLFormElement>("#language-form");
+
+  form?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+
+    const formData = new FormData(form);
+    const payload = {
+      profile_id: form.dataset.userId,
+      nama_bahasa: String(formData.get("nama_bahasa") ?? "").trim(),
+      level: String(formData.get("level") ?? ""),
+      sertifikat: String(formData.get("sertifikat") ?? "").trim() || null,
+    };
+
+    if (!payload.nama_bahasa || !payload.level) return;
+
+    const { error } = await supabase.from("languages").insert(payload);
+
+    if (error) {
+      alert(error.message);
+      return;
+    }
+
+    window.location.reload();
+  });
+
+  document
+    .querySelectorAll<HTMLButtonElement>("[data-delete-language]")
+    .forEach((button) => {
+      button.addEventListener("click", async () => {
+        if (!confirm("Hapus bahasa ini?")) return;
+
+        const id = button.dataset.deleteLanguage;
+        if (!id) return;
+
+        const { error } = await supabase
+          .from("languages")
+          .delete()
+          .eq("id", id);
+
+        if (error) {
+          alert(error.message);
+          return;
+        }
+
+        button.closest("[data-language-item]")?.remove();
+      });
+    });
+</script>

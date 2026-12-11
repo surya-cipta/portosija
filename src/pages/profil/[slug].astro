@@ -9,6 +9,7 @@ const { data: student } = await supabase.from("public_profiles").select("*").eq(
 if (!student) return Astro.redirect("/404");
 
 const { data: skills } = await supabase.from("skills").select("*").eq("profile_id", student.id).order("created_at", { ascending: true });
+const { data: languages } = await supabase.from("languages").select("*").eq("profile_id", student.id).order("created_at", { ascending: true });
 const { data: certificates } = await supabase.from("certificates").select("*").eq("profile_id", student.id).order("tahun", { ascending: false });
 const { data: projects } = await supabase.from("projects").select("*").eq("profile_id", student.id).order("created_at", { ascending: false });
 
@@ -73,6 +74,24 @@ const imageUrl = (student.foto_url && student.foto_url.trim() !== '') ? student.
                 <div class="flex items-center gap-2 bg-slate-50 border border-slate-200 px-4 py-2 rounded-lg">
                   <span class="font-medium text-slate-700">{skill.nama_skill}</span>
                   <span class="text-xs text-slate-500 bg-slate-200 px-2 py-0.5 rounded-full">{skill.level}</span>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        <!-- Bahasa -->
+        {languages && languages.length > 0 && (
+          <section class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm">
+            <h2 class="text-xl font-bold font-['Plus_Jakarta_Sans',sans-serif] text-[#1E3A5F] mb-4">Bahasa</h2>
+            <div class="flex flex-wrap gap-3">
+              {languages.map((lang) => (
+                <div class="flex items-center gap-2 bg-slate-50 border border-slate-200 px-4 py-2 rounded-lg">
+                  <span class="font-medium text-slate-700">{lang.nama_bahasa}</span>
+                  <span class="text-xs text-slate-500 bg-slate-200 px-2 py-0.5 rounded-full">{lang.level}</span>
+                  {lang.sertifikat && (
+                    <span class="text-xs text-slate-500 italic">({lang.sertifikat})</span>
+                  )}
                 </div>
               ))}
             </div>
