@@ -25,7 +25,6 @@ const { data: profile } = await supabase
         <p class="text-slate-500 text-sm mt-1">Perbarui informasi utama yang akan tampil di halaman publikmu.</p>
       </div>
 
-      <!-- Kirim ID user yang valid dari server melalui data attribute -->
       <form id="edit-profile-form" data-user-id={user.id} class="space-y-6">
         
         <!-- FOTO PROFIL SECTION -->
@@ -54,10 +53,10 @@ const { data: profile } = await supabase
           <input type="text" id="nama" value={profile?.nama || ''} required class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]" />
         </div>
 
-        <!-- Input Jurusan (Menggantikan Headline) -->
+        <!-- Input Jurusan -->
         <div>
           <label for="jurusan" class="block text-sm font-medium text-slate-700 mb-1">Jurusan / Program Studi</label>
-          <input type="text" id="jurusan" value={profile?.jurusan || ''} maxlength="100" required placeholder="Contoh: Administrasi Bisnis Terapan" class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]" />
+          <input type="text" id="jurusan" value={profile?.jurusan || ''} maxlength="100" required placeholder="Contoh: Sistem Informasi, Jaringan, dan Aplikasi" class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]" />
         </div>
 
         <!-- Grid Status & Ketersediaan -->
@@ -66,7 +65,8 @@ const { data: profile } = await supabase
           <div>
             <label for="status" class="block text-sm font-medium text-slate-700 mb-1">Status Saat Ini</label>
             <select id="status" class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]">
-              <option value="Mahasiswa Aktif" is:selected={profile?.status === 'Mahasiswa Aktif' || !profile?.status}>Mahasiswa Aktif</option>
+              <!-- PERBAIKAN: Logika is:selected disesuaikan dengan teks yang benar -->
+              <option value="Siswa Aktif" is:selected={profile?.status === 'Siswa Aktif' || profile?.status === 'Mahasiswa Aktif' || !profile?.status}>Siswa Aktif</option>
               <option value="Alumni" is:selected={profile?.status === 'Alumni'}>Alumni</option>
               <option value="Bekerja" is:selected={profile?.status === 'Bekerja'}>Bekerja</option>
               <option value="Wirausaha" is:selected={profile?.status === 'Wirausaha'}>Wirausaha</option>
@@ -140,9 +140,7 @@ const { data: profile } = await supabase
     const fotoInput = document.getElementById('foto') as HTMLInputElement;
     const fotoPreview = document.getElementById('foto-preview') as HTMLImageElement;
 
-    // Ambil userId dari atribut data form (yang sudah divalidasi server)
     const userId = form.dataset.userId;
-
     let compressedFile: File | null = null;
 
     fotoInput?.addEventListener('change', (e) => {
