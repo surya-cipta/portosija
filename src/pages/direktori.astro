@@ -4,8 +4,8 @@ import { createSupabaseServerClient } from "../lib/supabase";
 
 const supabase = createSupabaseServerClient(Astro);
 
-// 1. Ambil profil siswa (Hapus filter .or agar lebih aman)
-const { data: students, error: errStudents } = await supabase
+// 1. Ambil profil siswa (hanya yang punya slug)
+const { data: rawStudents, error: errStudents } = await supabase
   .from("public_profiles")
   .select("*")
   .not("slug", "is", null)
@@ -15,12 +15,17 @@ if (errStudents) {
   console.error("Error fetching profiles:", errStudents.message);
 }
 
-// 2. Filter profil yang diblokir admin
+// 2. FILTER: Sembunyikan yang belum melengkapi profil (belum isi nama, jurusan, atau bio)
+const completedStudents = (rawStudents || []).filter(
+  (s) => s.nama && s.nama.trim() !== "" && (s.jurusan || s.bio)
+);
+
+// 3. Filter profil yang diblokir admin
 const { data: blockedSlugs } = await supabase.rpc("get_blocked_slugs");
 const blockedSet = new Set(blockedSlugs ?? []);
-const visibleStudents = (students ?? []).filter((s) => !blockedSet.has(s.slug));
+const visibleStudents = completedStudents.filter((s) => !blockedSet.has(s.slug));
 
-// 3. Ambil data relasi (Skills, Projects, Certificates) untuk card
+// 4. Ambil data relasi (Skills, Projects, Certificates) untuk card
 const profileIds = visibleStudents.map(s => s.id);
 
 const { data: allSkills } = await supabase.from("skills").select("profile_id, nama_skill").in("profile_id", profileIds);
