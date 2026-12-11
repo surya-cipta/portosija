@@ -11,6 +11,7 @@ const { data: profile } = await supabase.from("profiles").select("*").eq("id", u
 
 const { count: skillsCount } = await supabase.from("skills").select("*", { count: 'exact', head: true }).eq("profile_id", user.id);
 const { count: languagesCount } = await supabase.from("languages").select("*", { count: 'exact', head: true }).eq("profile_id", user.id);
+const { count: orgsCount } = await supabase.from("organizations").select("*", { count: 'exact', head: true }).eq("profile_id", user.id);
 const { count: certsCount } = await supabase.from("certificates").select("*", { count: 'exact', head: true }).eq("profile_id", user.id);
 const { count: projsCount } = await supabase.from("projects").select("*", { count: 'exact', head: true }).eq("profile_id", user.id);
 
@@ -20,6 +21,7 @@ const sections = [
   { name: "Biodata Diri", status: profile?.headline ? "complete" : "empty", desc: profile?.headline ? "Nama, Bio, Foto, Kontak" : "Belum diisi", link: "/dashboard/profil" },
   { name: "Keahlian (Skills)", status: (skillsCount || 0) > 0 ? "complete" : "empty", desc: (skillsCount || 0) > 0 ? `${skillsCount} item terdaftar` : "Belum ada keahlian", link: "/dashboard/skills" },
   { name: "Bahasa", status: (languagesCount || 0) > 0 ? "complete" : "empty", desc: (languagesCount || 0) > 0 ? `${languagesCount} bahasa terdaftar` : "Belum ada bahasa", link: "/dashboard/bahasa" },
+  { name: "Organisasi", status: (orgsCount || 0) > 0 ? "complete" : "empty", desc: (orgsCount || 0) > 0 ? `${orgsCount} organisasi terdaftar` : "Belum ada organisasi", link: "/dashboard/organisasi" },
   { name: "Sertifikat", status: (certsCount || 0) > 0 ? "complete" : "empty", desc: (certsCount || 0) > 0 ? `${certsCount} item terdaftar` : "Belum ada sertifikat", link: "/dashboard/sertifikat" },
   { name: "Proyek", status: (projsCount || 0) > 0 ? "complete" : "empty", desc: (projsCount || 0) > 0 ? `${projsCount} proyek ditambahkan` : "Belum ada proyek", link: "/dashboard/proyek" },
 ];
