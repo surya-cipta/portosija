@@ -25,7 +25,8 @@ const { data: profile } = await supabase
         <p class="text-slate-500 text-sm mt-1">Perbarui informasi utama yang akan tampil di halaman publikmu.</p>
       </div>
 
-      <form id="edit-profile-form" class="space-y-6">
+      <!-- PERUBAHAN: Menambahkan data-user-id di tag form -->
+      <form id="edit-profile-form" data-user-id={user.id} class="space-y-6">
         
         <!-- FOTO PROFIL SECTION -->
         <div class="flex items-center gap-6">
@@ -100,7 +101,7 @@ const { data: profile } = await supabase
     </div>
   </div>
 
-  <script is:inline define:vars={{ userId: Astro.locals.session?.user?.id }}>
+  <script>
     import { createBrowserClient } from '@supabase/ssr';
 
     const supabase = createBrowserClient(
@@ -113,6 +114,9 @@ const { data: profile } = await supabase
     const statusMsg = document.getElementById('status-msg') as HTMLSpanElement;
     const fotoInput = document.getElementById('foto') as HTMLInputElement;
     const fotoPreview = document.getElementById('foto-preview') as HTMLImageElement;
+
+    // Ambil userId dari atribut data form
+    const userId = form.dataset.userId;
 
     let compressedFile: File | null = null;
 
@@ -149,7 +153,6 @@ const { data: profile } = await supabase
       submitBtn.disabled = true;
       statusMsg.classList.add('hidden');
 
-      // Menggunakan userId yang sudah divalidasi dari server
       if (!userId) {
         statusMsg.innerText = "Sesi tidak valid. Silakan login ulang.";
         statusMsg.className = "text-sm font-medium text-red-600";
@@ -180,7 +183,7 @@ const { data: profile } = await supabase
       const slug = nama.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)+/g, '');
 
       const updates = {
-        id: userId, // <-- Menggunakan userId dari server
+        id: userId,
         nama: nama,
         slug: slug || `siswa-${Date.now()}`,
         headline: (document.getElementById('headline') as HTMLInputElement).value,
