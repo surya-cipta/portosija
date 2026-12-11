@@ -100,7 +100,7 @@ const { data: profile } = await supabase
     </div>
   </div>
 
-  <script>
+  <script is:inline define:vars={{ userId: Astro.locals.session?.user?.id }}>
     import { createBrowserClient } from '@supabase/ssr';
 
     const supabase = createBrowserClient(
@@ -114,38 +114,27 @@ const { data: profile } = await supabase
     const fotoInput = document.getElementById('foto') as HTMLInputElement;
     const fotoPreview = document.getElementById('foto-preview') as HTMLImageElement;
 
-    // 1. Preview Gambar & Kompresi Client-Side
     let compressedFile: File | null = null;
 
     fotoInput?.addEventListener('change', (e) => {
       const file = (e.target as HTMLInputElement).files?.[0];
       if (!file) return;
-
-      if (file.size > 5 * 1024 * 1024) {
-        alert("Ukuran file maksimal 5MB!");
-        fotoInput.value = "";
-        return;
-      }
-
+      if (file.size > 5 * 1024 * 1024) { alert("Maks 5MB!"); fotoInput.value = ""; return; }
       const reader = new FileReader();
       reader.onload = (event) => {
         const img = new Image();
         img.onload = () => {
-          // Kompresi menggunakan Canvas
           const canvas = document.createElement('canvas');
-          const MAX_WIDTH = 500; // Resize ke 500px agar ringan
+          const MAX_WIDTH = 500;
           const scale = MAX_WIDTH / img.width;
           canvas.width = MAX_WIDTH;
           canvas.height = img.height * scale;
-
           const ctx = canvas.getContext('2d');
           ctx?.drawImage(img, 0, 0, canvas.width, canvas.height);
-
-          // Ubah ke WebP dengan kualitas 80%
           canvas.toBlob((blob) => {
             if (blob) {
               compressedFile = new File([blob], 'foto.webp', { type: 'image/webp' });
-              fotoPreview.src = URL.createObjectURL(blob); // Tampilkan preview
+              fotoPreview.src = URL.createObjectURL(blob);
             }
           }, 'image/webp', 0.8);
         };
@@ -154,26 +143,27 @@ const { data: profile } = await supabase
       reader.readAsDataURL(file);
     });
 
-    // 2. Proses Simpan Data & Upload Foto
     form?.addEventListener('submit', async (e) => {
       e.preventDefault();
       submitBtn.innerText = "Menyimpan...";
       submitBtn.disabled = true;
       statusMsg.classList.add('hidden');
 
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session) { window.location.href = '/login'; return; }
+      // Menggunakan userId yang sudah divalidasi dari server
+      if (!userId) {
+        statusMsg.innerText = "Sesi tidak valid. Silakan login ulang.";
+        statusMsg.className = "text-sm font-medium text-red-600";
+        statusMsg.classList.remove('hidden');
+        submitBtn.innerText = "Simpan Perubahan";
+        submitBtn.disabled = false;
+        return;
+      }
 
       let finalFotoUrl = fotoPreview.getAttribute('src') || '';
 
-      // Jika user memilih foto baru, upload ke Storage
       if (compressedFile) {
-        const filePath = `${session.user.id}/${Date.now()}.webp`; // Simpan di folder ID user
-        
-        const { error: uploadError } = await supabase.storage
-          .from('avatars')
-          .upload(filePath, compressedFile, { upsert: true });
-
+        const filePath = `${userId}/${Date.now()}.webp`;
+        const { error: uploadError } = await supabase.storage.from('avatars').upload(filePath, compressedFile, { upsert: true });
         if (uploadError) {
           statusMsg.innerText = "Gagal upload foto: " + uploadError.message;
           statusMsg.className = "text-sm font-medium text-red-600";
@@ -182,12 +172,7 @@ const { data: profile } = await supabase
           submitBtn.disabled = false;
           return;
         }
-
-        // Ambil URL publik dari foto yang baru diupload
-        const { data: publicUrlData } = supabase.storage
-          .from('avatars')
-          .getPublicUrl(filePath);
-          
+        const { data: publicUrlData } = supabase.storage.from('avatars').getPublicUrl(filePath);
         finalFotoUrl = publicUrlData.publicUrl;
       }
 
@@ -195,7 +180,7 @@ const { data: profile } = await supabase
       const slug = nama.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)+/g, '');
 
       const updates = {
-        id: session.user.id, // <-- WAJIB DISERTAKAN SAAT UPSERT
+        id: userId, // <-- Menggunakan userId dari server
         nama: nama,
         slug: slug || `siswa-${Date.now()}`,
         headline: (document.getElementById('headline') as HTMLInputElement).value,
@@ -208,10 +193,7 @@ const { data: profile } = await supabase
         updated_at: new Date().toISOString()
       };
 
-      // KUNCI PERBAIKAN: Gunakan upsert, bukan update
-      const { error } = await supabase
-        .from('profiles')
-        .upsert(updates, { onConflict: 'id' });
+      const { error } = await supabase.from('profiles').upsert(updates, { onConflict: 'id' });
 
       if (error) {
         statusMsg.innerText = "Gagal menyimpan: " + error.message;
